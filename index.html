@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>容許負誤差 (Tolerable Negative Error) 換算器</title>
+    <style>
+        :root {
+            --bg-color: #f4f7f6;
+            --card-bg: #ffffff;
+            --text-main: #2d3748;
+            --text-muted: #718096;
+            --border-color: #e2e8f0;
+            --accent-color: #3182ce;
+            --highlight-bg: #ebf8ff;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .calculator-card {
+            background-color: var(--card-bg);
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+            padding: 32px;
+            width: 100%;
+            max-width: 420px;
+        }
+
+        h2 {
+            margin-top: 0;
+            margin-bottom: 24px;
+            font-size: 20px;
+            color: var(--text-main);
+            text-align: center;
+            font-weight: 600;
+        }
+
+        .input-group {
+            margin-bottom: 24px;
+        }
+
+        label {
+            display: block;
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--text-muted);
+            margin-bottom: 8px;
+        }
+
+        .input-wrapper {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        input[type="number"] {
+            width: 100%;
+            padding: 12px 16px;
+            font-size: 18px;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            box-sizing: border-box;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        input[type="number"]:focus {
+            border-color: var(--accent-color);
+        }
+
+        .unit-label {
+            position: absolute;
+            right: 16px;
+            color: var(--text-muted);
+            pointer-events: none;
+        }
+
+        .active-rule {
+            background-color: var(--highlight-bg);
+            color: var(--accent-color);
+            padding: 10px 14px;
+            border-radius: 6px;
+            font-size: 13px;
+            margin-bottom: 24px;
+            text-align: center;
+            font-weight: 500;
+        }
+
+        .results {
+            display: flex;
+            gap: 16px;
+        }
+
+        .result-box {
+            flex: 1;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 16px;
+            text-align: center;
+        }
+
+        .result-title {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-bottom: 8px;
+        }
+
+        .result-value {
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--accent-color);
+        }
+
+        .error-msg {
+            color: #e53e3e;
+            font-size: 13px;
+            text-align: center;
+            display: none;
+            margin-top: -16px;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="calculator-card">
+    <h2>容許負誤差換算器</h2>
+
+    <div class="input-group">
+        <label for="nominalValue">標示量 (Nominal Quantity)</label>
+        <div class="input-wrapper">
+            <input type="number" id="nominalValue" placeholder="請輸入數值..." min="0" step="any" oninput="calculateError()">
+            <span class="unit-label">g / mL</span>
+        </div>
+    </div>
+
+    <div id="errorMsg" class="error-msg">標示量請輸入大於或等於 5 的數值</div>
+
+    <div id="activeRule" class="active-rule">請輸入標示量以查看適用級距</div>
+
+    <div class="results">
+        <div class="result-box">
+            <div class="result-title">容許百分比誤差</div>
+            <div class="result-value" id="resPercent">0.0<span style="font-size: 16px;"> %</span></div>
+        </div>
+        <div class="result-box">
+            <div class="result-title">容許絕對誤差</div>
+            <div class="result-value" id="resAbsolute">0.0<span style="font-size: 16px;"> g/mL</span></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function calculateError() {
+        const inputVal = parseFloat(document.getElementById('nominalValue').value);
+        const elPercent = document.getElementById('resPercent');
+        const elAbsolute = document.getElementById('resAbsolute');
+        const elRule = document.getElementById('activeRule');
+        const elErrorMsg = document.getElementById('errorMsg');
+
+        let percent = 0;
+        let absolute = 0;
+        let ruleText = "";
+
+        if (isNaN(inputVal) || inputVal <= 0) {
+            elRule.innerText = "請輸入標示量以查看適用級距";
+            elPercent.innerHTML = '0.0<span style="font-size: 16px;"> %</span>';
+            elAbsolute.innerHTML = '0.0<span style="font-size: 16px;"> g/mL</span>';
+            elErrorMsg.style.display = "none";
+            return;
+        }
+
+        if (inputVal < 5) {
+            elErrorMsg.style.display = "block";
+            elRule.innerText = "數值不在規範範圍內";
+            elPercent.innerHTML = '-<span style="font-size: 16px;"> %</span>';
+            elAbsolute.innerHTML = '-<span style="font-size: 16px;"> g/mL</span>';
+            return;
+        } else {
+            elErrorMsg.style.display = "none";
+        }
+
+        // 判斷級距並計算
+        if (inputVal <= 50) {
+            percent = 9.0;
+            absolute = inputVal * (percent / 100);
+            ruleText = "適用級距：5 - 50 (法規值：9.0%)";
+        } else if (inputVal <= 100) {
+            absolute = 4.5;
+            percent = (absolute / inputVal) * 100;
+            ruleText = "適用級距：50 - 100 (法規值：4.5 g/mL)";
+        } else if (inputVal <= 200) {
+            percent = 4.5;
+            absolute = inputVal * (percent / 100);
+            ruleText = "適用級距：100 - 200 (法規值：4.5%)";
+        } else if (inputVal <= 300) {
+            absolute = 9.0;
+            percent = (absolute / inputVal) * 100;
+            ruleText = "適用級距：200 - 300 (法規值：9.0 g/mL)";
+        } else if (inputVal <= 500) {
+            percent = 3.0;
+            absolute = inputVal * (percent / 100);
+            ruleText = "適用級距：300 - 500 (法規值：3.0%)";
+        } else if (inputVal <= 1000) {
+            absolute = 15.0;
+            percent = (absolute / inputVal) * 100;
+            ruleText = "適用級距：500 - 1000 (法規值：15.0 g/mL)";
+        } else if (inputVal <= 10000) {
+            percent = 1.5;
+            absolute = inputVal * (percent / 100);
+            ruleText = "適用級距：1000 - 10000 (法規值：1.5%)";
+        } else if (inputVal <= 15000) {
+            absolute = 150.0;
+            percent = (absolute / inputVal) * 100;
+            ruleText = "適用級距：10000 - 15000 (法規值：150.0 g/mL)";
+        } else {
+            percent = 1.0;
+            absolute = inputVal * (percent / 100);
+            ruleText = "適用級距：15000 以上 (法規值：1.0%)";
+        }
+
+        // 更新 UI
+        elRule.innerText = ruleText;
+        elPercent.innerHTML = percent.toFixed(2) + '<span style="font-size: 16px;"> %</span>';
+        elAbsolute.innerHTML = absolute.toFixed(2) + '<span style="font-size: 16px;"> g/mL</span>';
+    }
+</script>
+
+</body>
+</html>
